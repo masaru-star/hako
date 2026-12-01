@@ -2,7 +2,8 @@
 ![Good First Issue](https://img.shields.io/badge/good%20first--issue-welcome-blueviolet) ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg) ![Help Wanted](https://img.shields.io/badge/translation-welcome-brightgreen)
 
 [こちらから遊べます](https://masaru-star.github.io/JS.Hakoniwa-Island/)<br>
-[コミュニティはこちら - Discord](https://discord.gg/VbP49uqUF)
+
+現在、開発を休止しています。プレイは引き続き可能です。
 
 初心者向けにチュートリアルを作成しました。詳細な説明書はGistsで作成中です。
 

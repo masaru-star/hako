@@ -1,11 +1,7 @@
 # MSR式箱庭諸島
 ![Good First Issue](https://img.shields.io/badge/good%20first--issue-welcome-blueviolet) ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg) ![Help Wanted](https://img.shields.io/badge/translation-welcome-brightgreen)
 
-[こちらから遊べます](https://masaru-star.github.io/JS.Hakoniwa-Island/)<br>
-
 現在、開発を休止しています。プレイは引き続き可能です。
-
-初心者向けにチュートリアルを作成しました。詳細な説明書はGistsで作成中です。
 
 ## Please cooperate with our survey
 [Click here for the survey](https://docs.google.com/forms/d/e/1FAIpQLSfQbRL926EcXjSShoP-p6uQYG5tqiP5CFijHzJE3qK3sY3wHA/viewform?usp=dialog)
@@ -49,5 +45,5 @@ Interact with other islands, battle monsters that suddenly appear, and overcome 
 
 * **Original**: 徳岡宏樹（箱庭諸島）
 * **Inspiration**: [RED（二次元箱庭諸島）](https://hako2d-mj.xii.jp/)
-* **Developer**: [masaru-star](https://github.com/masaru-star)
+* **Developer**: [真優(masaru-star)](https://github.com/masaru-star)
 * **Using Library**: [See here](NOTICE.md)

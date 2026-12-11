@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>箱庭ユーザー管理画面</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <h1>セキュア管理画面</h1>
+
+  <section aria-labelledby="conn-heading">
+    <h2 id="conn-heading">1. Supabase 接続設定</h2>
+    <div>
+      <label for="supabase-url">Supabase URL:</label>
+      <input type="text" id="supabase-url" placeholder="https://xxxx.supabase.co" size="40" />
+    </div>
+    <div>
+      <label for="supabase-key">Anon Key:</label>
+      <input type="password" id="supabase-key" placeholder="eyJ..." size="40" />
+    </div>
+    <div>
+      <button type="button" id="btn-init-client">クライアント初期化</button>
+    </div>
+    <p id="status-message" role="status">未接続です。Supabase URLとAnon Keyを入力してください。</p>
+  </section>
+
+  <hr />
+
+  <section aria-labelledby="auth-heading">
+    <h2 id="auth-heading">2. ログイン / アカウント連携</h2>
+    <div>
+      <label for="auth-email">メールアドレス:</label>
+      <input type="email" id="auth-email" placeholder="user@example.com" size="30" />
+    </div>
+    <div>
+      <label for="auth-password">パスワード:</label>
+      <input type="password" id="auth-password" placeholder="8文字以上" size="30" />
+    </div>
+    <div>
+      <label for="profile-user-code">ユーザーID（初回登録時必須）:</label>
+      <input type="text" id="profile-user-code" placeholder="user_001" />
+    </div>
+    <div>
+      <button type="button" id="btn-signup">新規登録してログイン</button>
+      <button type="button" id="btn-signin">ログイン</button>
+      <button type="button" id="btn-signout">ログアウト</button>
+    </div>
+    <p id="session-info">現在のログイン状態: 未ログイン</p>
+  </section>
+
+  <hr />
+
+  <section aria-labelledby="users-heading">
+    <h2 id="users-heading">3. ユーザー一覧・自分の企画参加可否 / 退会操作</h2>
+    <table border="1" id="users-table">
+      <thead>
+        <tr>
+          <th>ユーザーID</th>
+          <th>最終アクセス日</th>
+          <th>企画参加可否</th>
+          <th>決定日時 / 撤回日時</th>
+          <th>退会状態</th>
+          <th>自分の操作</th>
+        </tr>
+      </thead>
+      <tbody id="users-tbody">
+        <tr><td colspan="6">ログイン後に表示されます</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <hr />
+
+  <section aria-labelledby="jwk-heading">
+    <h2 id="jwk-heading">4. JWK公開鍵管理</h2>
+    <p id="jwk-owner-notice">ログイン中のアカウントに紐づくJWK公開鍵のみ追加・削除できます。</p>
+    <div>
+      <label for="jwk-json-input">JWK公開鍵 (JSON):</label><br />
+      <textarea id="jwk-json-input" rows="8" cols="60" placeholder='{"kty":"EC","crv":"P-256","x":"...","y":"...","kid":"key-1"}'></textarea>
+    </div>
+    <div>
+      <button type="button" id="btn-add-jwk">ログイン中アカウントに公開鍵を追加</button>
+      <label><input type="checkbox" id="show-deleted-jwk" /> 削除済みも表示する</label>
+    </div>
+
+    <h3>自分のJWK公開鍵一覧</h3>
+    <table border="1" id="jwk-table">
+      <thead>
+        <tr>
+          <th>Key ID (kid)</th>
+          <th>JWK内容</th>
+          <th>追加日時</th>
+          <th>状態 / 削除日時</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="jwk-tbody">
+        <tr><td colspan="5">ログインしてください</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <script>
+    const PRIVATE_JWK_FIELDS = ["d", "p", "q", "dp", "dq", "qi", "oth"];
+    const IP_LOOKUP_ENDPOINTS = [
+      "https://api.ipify.org?format=json",
+      "https://api64.ipify.org?format=json"
+    ];
+    const PBKDF2_ITERATIONS = 100000;
+    const PBKDF2_SALT_BYTES = 16;
+    const PBKDF2_HASH_BYTES = 32;
+
+    let supabaseClient = null;
+    let currentSession = null;
+
+    const elUrl = document.getElementById("supabase-url");
+    const elKey = document.getElementById("supabase-key");
+    const elStatus = document.getElementById("status-message");
+    const elSessionInfo = document.getElementById("session-info");
+    const elUsersTbody = document.getElementById("users-tbody");
+    const elJwkInput = document.getElementById("jwk-json-input");
+    const elJwkTbody = document.getElementById("jwk-tbody");
+    const elShowDeletedJwk = document.getElementById("show-deleted-jwk");
+
+    function setStatus(msg, isError = false) {
+      elStatus.textContent = (isError ? "[エラー] " : "[情報] ") + msg;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "-";
+      return new Date(iso).toLocaleString("ja-JP");
+    }
+
+    function bytesToHex(bytes) {
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    // コード側でパスワードをPBKDF2-SHA256ハッシュ化
+    async function hashPasswordClient(plainPassword) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("Web Crypto APIが利用できません。HTTPSまたはlocalhostで開いてください。");
+      }
+      if (typeof plainPassword !== "string" || plainPassword.length === 0) {
+        throw new Error("ハッシュ化対象のパスワードが空です。");
+      }
+
+      const encoder = new TextEncoder();
+      const salt = window.crypto.getRandomValues(new Uint8Array(PBKDF2_SALT_BYTES));
+      const keyMaterial = await window.crypto.subtle.importKey(
+        "raw",
+        encoder.encode(plainPassword),
+        { name: "PBKDF2" },
+        false,
+        ["deriveBits"]
+      );
+
+      const derivedBits = await window.crypto.subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          salt,
+          iterations: PBKDF2_ITERATIONS,
+          hash: "SHA-256"
+        },
+        keyMaterial,
+        PBKDF2_HASH_BYTES * 8
+      );
+
+      const saltHex = bytesToHex(salt);
+      const hashHex = bytesToHex(new Uint8Array(derivedBits));
+      return `pbkdf2$${PBKDF2_ITERATIONS}$${saltHex}$${hashHex}`;
+    }
+
+    function updateSessionUI() {
+      if (currentSession && currentSession.user) {
+        elSessionInfo.textContent = `現在のログイン状態: ログイン中 (${currentSession.user.email || currentSession.user.id})`;
+      } else {
+        elSessionInfo.textContent = "現在のログイン状態: 未ログイン";
+      }
+    }
+
+    function ensureClient() {
+      if (!supabaseClient) {
+        setStatus("先にSupabase URLとAnon Keyを入力して「クライアント初期化」を押してください。", true);
+        return false;
+      }
+      return true;
+    }
+
+    function ensureLoggedIn() {
+      if (!ensureClient()) return false;
+      if (!currentSession || !currentSession.user) {
+        setStatus("この操作にはログインが必要です。", true);
+        return false;
+      }
+      return true;
+    }
+
+    // 外部APIから送信元IPアドレスを取得
+    async function fetchExternalIp() {
+      for (const endpoint of IP_LOOKUP_ENDPOINTS) {
+        try {
+          const res = await fetch(endpoint, { cache: "no-store" });
+          if (!res.ok) continue;
+          const json = await res.json();
+          if (json && typeof json.ip === "string" && json.ip.trim() !== "") {
+            return json.ip.trim();
+          }
+        } catch {
+          // 次のエンドポイントへフォールバック
+        }
+      }
+      throw new Error("外部IP取得APIからIPアドレスを取得できませんでした。");
+    }
+
+    function validatePublicJwkClient(obj) {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+        return "JWKはJSONオブジェクトである必要があります。";
+      }
+      for (const field of PRIVATE_JWK_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(obj, field)) {
+          return `秘密鍵パラメータ「${field}」が含まれているため拒否されました。公開鍵のみ入力してください。`;
+        }
+      }
+      if (!obj.kty) {
+        return "JWKには「kty」が必要です。";
+      }
+      return null;
+    }
+
+    document.getElementById("btn-init-client").addEventListener("click", async () => {
+      const url = elUrl.value.trim();
+      const key = elKey.value.trim();
+      if (!url || !key) {
+        setStatus("Supabase URLとAnon Keyの両方を入力してください。", true);
+        return;
+      }
+
+      supabaseClient = window.supabase.createClient(url, key);
+      const { data } = await supabaseClient.auth.getSession();
+      currentSession = data.session || null;
+      updateSessionUI();
+
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        currentSession = session || null;
+        updateSessionUI();
+        if (currentSession) {
+          refreshAll();
+        } else {
+          renderLoggedOutViews();
+        }
+      });
+
+      setStatus("Supabaseクライアントを初期化しました。ログインしてください。");
+      if (currentSession) {
+        await refreshAll();
+      }
+    });
+
+    function renderLoggedOutViews() {
+      elUsersTbody.innerHTML = '<tr><td colspan="6">ログイン後に表示されます</td></tr>';
+      elJwkTbody.innerHTML = '<tr><td colspan="5">ログインしてください</td></tr>';
+    }
+
+    document.getElementById("btn-signup").addEventListener("click", async () => {
+      if (!ensureClient()) return;
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const userCode = document.getElementById("profile-user-code").value.trim();
+
+      if (!email || !password || !userCode) {
+        setStatus("新規登録にはメールアドレス、パスワード、ユーザーIDが必要です。", true);
+        return;
+      }
+
+      let passwordHash;
+      try {
+        passwordHash = await hashPasswordClient(password);
+      } catch (err) {
+        setStatus(err.message || "パスワードのハッシュ化に失敗しました。", true);
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+
+      if (!data.session) {
+        setStatus("確認メールを送信しました。メール認証完了後にログインしてください。");
+        return;
+      }
+
+      currentSession = data.session;
+      updateSessionUI();
+      await syncProfileAndIp(userCode, passwordHash);
+    });
+
+    document.getElementById("btn-signin").addEventListener("click", async () => {
+      if (!ensureClient()) return;
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const userCode = document.getElementById("profile-user-code").value.trim();
+
+      if (!email || !password) {
+        setStatus("メールアドレスとパスワードを入力してください。", true);
+        return;
+      }
+
+      let passwordHash = null;
+      try {
+        passwordHash = await hashPasswordClient(password);
+      } catch (err) {
+        setStatus(err.message || "パスワードのハッシュ化に失敗しました。", true);
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+
+      currentSession = data.session;
+      updateSessionUI();
+      await syncProfileAndIp(userCode || null, passwordHash);
+    });
+
+    async function syncProfileAndIp(userCode, passwordHash) {
+      try {
+        const ip = await fetchExternalIp();
+        const { error } = await supabaseClient.rpc("register_or_record_login", {
+          p_user_code: userCode,
+          p_password_hash: passwordHash,
+          p_detected_ip: ip
+        });
+        if (error) {
+          setStatus(error.message, true);
+          return;
+        }
+        setStatus("パスワードをハッシュ化し、ログインとIP記録・最終アクセス更新を完了しました。");
+        await refreshAll();
+      } catch (err) {
+        setStatus(err.message || "IP取得またはプロフィール同期に失敗しました。", true);
+      }
+    }
+
+    document.getElementById("btn-signout").addEventListener("click", async () => {
+      if (!ensureClient()) return;
+      await supabaseClient.auth.signOut();
+      currentSession = null;
+      updateSessionUI();
+      renderLoggedOutViews();
+      setStatus("ログアウトしました。");
+    });
+
+    async function refreshAll() {
+      await loadUsersDirectory();
+      await loadMyJwkKeys();
+    }
+
+    async function loadUsersDirectory() {
+      if (!ensureLoggedIn()) return;
+
+      const { data, error } = await supabaseClient
+        .from("public_user_directory")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+
+      renderUsersTable(data || []);
+    }
+
+    function renderUsersTable(users) {
+      elUsersTbody.innerHTML = "";
+      if (users.length === 0) {
+        elUsersTbody.innerHTML = '<tr><td colspan="6">ユーザーデータがありません</td></tr>';
+        return;
+      }
+
+      const myAuthUid = currentSession?.user?.id;
+
+      for (const u of users) {
+        const isMe = u.auth_user_id === myAuthUid;
+        const tr = document.createElement("tr");
+
+        const tdCode = document.createElement("td");
+        tdCode.textContent = isMe ? `${u.user_code} (自分)` : u.user_code;
+
+        const tdAccess = document.createElement("td");
+        tdAccess.textContent = formatDate(u.last_accessed_at);
+
+        const tdPart = document.createElement("td");
+        tdPart.textContent = u.participation_status;
+
+        const tdDates = document.createElement("td");
+        tdDates.textContent = `決定: ${formatDate(u.participation_decided_at)} / 撤回: ${formatDate(u.participation_withdrawn_at)}`;
+
+        const tdWithdrawn = document.createElement("td");
+        tdWithdrawn.textContent = u.is_withdrawn
+          ? `退会済み (${formatDate(u.withdrawn_at)})`
+          : "有効";
+
+        const tdActions = document.createElement("td");
+
+        if (isMe && !u.is_withdrawn) {
+          const btnTouch = document.createElement("button");
+          btnTouch.type = "button";
+          btnTouch.textContent = "アクセス更新（IP再取得）";
+          btnTouch.onclick = touchMyAccess;
+          tdActions.appendChild(btnTouch);
+
+          const btnDecide = document.createElement("button");
+          btnDecide.type = "button";
+          btnDecide.textContent = "企画決定";
+          btnDecide.onclick = () => setMyParticipation("participating");
+          tdActions.appendChild(btnDecide);
+
+          const btnWithdrawPart = document.createElement("button");
+          btnWithdrawPart.type = "button";
+          btnWithdrawPart.textContent = "企画撤回";
+          btnWithdrawPart.onclick = () => setMyParticipation("withdrawn");
+          tdActions.appendChild(btnWithdrawPart);
+
+          const btnDecline = document.createElement("button");
+          btnDecline.type = "button";
+          btnDecline.textContent = "不参加";
+          btnDecline.onclick = () => setMyParticipation("declined");
+          tdActions.appendChild(btnDecline);
+
+          const btnWithdrawAcct = document.createElement("button");
+          btnWithdrawAcct.type = "button";
+          btnWithdrawAcct.textContent = "退会（14日保持）";
+          btnWithdrawAcct.onclick = withdrawMyAccount;
+          tdActions.appendChild(btnWithdrawAcct);
+        } else if (isMe && u.is_withdrawn) {
+          tdActions.textContent = "退会保持中";
+        } else {
+          tdActions.textContent = "他ユーザー（操作不可）";
+        }
+
+        tr.append(tdCode, tdAccess, tdPart, tdDates, tdWithdrawn, tdActions);
+        elUsersTbody.appendChild(tr);
+      }
+    }
+
+    async function touchMyAccess() {
+      if (!ensureLoggedIn()) return;
+      try {
+        const ip = await fetchExternalIp();
+        const { error } = await supabaseClient.rpc("touch_my_access", {
+          p_detected_ip: ip
+        });
+        if (error) {
+          setStatus(error.message, true);
+          return;
+        }
+        setStatus("外部APIからIPを再取得し、最終アクセス日を更新しました。");
+        await loadUsersDirectory();
+      } catch (err) {
+        setStatus(err.message || "アクセス更新に失敗しました。", true);
+      }
+    }
+
+    async function setMyParticipation(nextStatus) {
+      if (!ensureLoggedIn()) return;
+      const { error } = await supabaseClient.rpc("set_my_participation_status", {
+        p_next_status: nextStatus
+      });
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+      setStatus(`自分の企画参加ステータスを「${nextStatus}」に更新しました。`);
+      await loadUsersDirectory();
+    }
+
+    async function withdrawMyAccount() {
+      if (!ensureLoggedIn()) return;
+      const { error } = await supabaseClient.rpc("withdraw_my_account");
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+      setStatus("退会処理を行いました（データは14日間内部保持されます）。");
+      await loadUsersDirectory();
+    }
+
+    document.getElementById("btn-add-jwk").addEventListener("click", async () => {
+      if (!ensureLoggedIn()) return;
+
+      let parsed;
+      try {
+        parsed = JSON.parse(elJwkInput.value);
+      } catch {
+        setStatus("JWKのJSON構文が正しくありません。", true);
+        return;
+      }
+
+      const clientErr = validatePublicJwkClient(parsed);
+      if (clientErr) {
+        setStatus(clientErr, true);
+        return;
+      }
+
+      const { error } = await supabaseClient.rpc("add_my_jwk_public_key", {
+        p_jwk: parsed
+      });
+
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+
+      elJwkInput.value = "";
+      setStatus("ログイン中アカウントにJWK公開鍵を追加しました。");
+      await loadMyJwkKeys();
+    });
+
+    elShowDeletedJwk.addEventListener("change", loadMyJwkKeys);
+
+    async function loadMyJwkKeys() {
+      if (!ensureLoggedIn()) return;
+
+      let query = supabaseClient
+        .from("user_jwk_keys")
+        .select("*")
+        .order("added_at", { ascending: false });
+
+      if (!elShowDeletedJwk.checked) {
+        query = query.is("deleted_at", null);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+
+      elJwkTbody.innerHTML = "";
+      if (!data || data.length === 0) {
+        elJwkTbody.innerHTML = '<tr><td colspan="5">表示対象のJWK公開鍵はありません</td></tr>';
+        return;
+      }
+
+      for (const k of data) {
+        const tr = document.createElement("tr");
+
+        const tdKid = document.createElement("td");
+        tdKid.textContent = k.kid || "-";
+
+        const tdJson = document.createElement("td");
+        const pre = document.createElement("pre");
+        pre.textContent = JSON.stringify(k.jwk, null, 2);
+        tdJson.appendChild(pre);
+
+        const tdAdded = document.createElement("td");
+        tdAdded.textContent = formatDate(k.added_at);
+
+        const tdState = document.createElement("td");
+        tdState.textContent = k.deleted_at
+          ? `削除済み（7日保持中: ${formatDate(k.deleted_at)}）`
+          : "有効";
+
+        const tdAct = document.createElement("td");
+        if (!k.deleted_at) {
+          const btnDel = document.createElement("button");
+          btnDel.type = "button";
+          btnDel.textContent = "削除（7日保持）";
+          btnDel.onclick = () => softDeleteMyJwk(k.id);
+          tdAct.appendChild(btnDel);
+        } else {
+          tdAct.textContent = "保持中";
+        }
+
+        tr.append(tdKid, tdJson, tdAdded, tdState, tdAct);
+        elJwkTbody.appendChild(tr);
+      }
+    }
+
+    async function softDeleteMyJwk(keyId) {
+      if (!ensureLoggedIn()) return;
+      const { error } = await supabaseClient.rpc("soft_delete_my_jwk_key", {
+        p_key_id: keyId
+      });
+      if (error) {
+        setStatus(error.message, true);
+        return;
+      }
+      setStatus("公開鍵を削除しました（内部では7日間保持されます）。");
+      await loadMyJwkKeys();
+    }
+  </script>
+</body>
+</html>

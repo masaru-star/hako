@@ -10,19 +10,19 @@
   <h1>セキュア管理画面</h1>
 
   <section aria-labelledby="conn-heading">
-    <h2 id="conn-heading">1. Supabase 接続設定</h2>
+    <h2 id="conn-heading">1. サーバー接続設定</h2>
     <div>
       <label for="supabase-url">Supabase URL:</label>
-      <input type="text" id="supabase-url" placeholder="https://xxxx.supabase.co" size="40" />
+      <input type="text" id="supabase-url" placeholder="https://xxxx.supabase.co" value="https://afggfbfogitjfxszudpc.supabase.co" size="40" />
     </div>
     <div>
       <label for="supabase-key">Anon Key:</label>
-      <input type="password" id="supabase-key" placeholder="eyJ..." size="40" />
+      <input type="password" id="supabase-key" placeholder="eyJ..." value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmZ2dmYmZvZ2l0amZ4c3p1ZHBjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MjA1NTYsImV4cCI6MjEwODk5NjU1Nn0.SuvoQpK5hzBVhCqajuwmKtmlNE0jrpLRe0AHYCx5lrk" size="40" />
     </div>
     <div>
-      <button type="button" id="btn-init-client">クライアント初期化</button>
+      <button type="button" id="btn-init-client">設定適用</button>
     </div>
-    <p id="status-message" role="status">未接続です。Supabase URLとAnon Keyを入力してください。</p>
+    <p id="status-message" role="status">未接続です。</p>
   </section>
 
   <hr />

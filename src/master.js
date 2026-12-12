@@ -5344,7 +5344,7 @@ window.nextTurn = async function () {
       money += frozenMoney;
       frozenMoney = 0;
       economicCrisisTurns = 0;
-      logAction("怪獣キングガロスの影響で経済危機が強制的に終息しました。");
+      logAction("怪獣キングガロスの影響で経済危機が終息しました。");
     }
   }
   // 経済危機の発生判定
@@ -5990,6 +5990,9 @@ window.nextTurn = async function () {
             logAction(
               `軍艦 ${target.name} は${monsterType.name}の攻撃で撃沈しました。`,
             );
+            if (Math.random() < 0.5) {
+              logAction(`『本艦ハコレヨリ沈没ス。後続艦ノ健闘ヲ祈ル…』`);
+            }
           }
         } else {
           logAction(

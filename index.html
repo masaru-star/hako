@@ -39,7 +39,7 @@ SOFTWARE. -->
     <!-- グローバルナビゲーション -->
     <nav>
       <ul>
-        <li><a target="_blank" rel="noopener noreferrer" href="#>準備中…</a></li>
+        <li><a target="_blank" rel="noopener noreferrer" href="#">準備中…</a></li>
       </ul>
     </nav>
   </header>
@@ -69,7 +69,7 @@ SOFTWARE. -->
       <p class="settings-note">この諸設定は現在開いている画面でのみ有効です。ブラウザストレージには保存しません。</p>
       <div id="settingsList" class="settings-list">
         <label><input type="checkbox" id="settingShowClearTileSelection">「タイル選択の解除」ボタンを表示する</label>
-        <label><input type="checkbox" id="settingShowKeepOptionSelected" checked>「オプションを先頭に戻さない」チェックボックスを表示する</label>
+        <label><input type="checkbox" id="settingKeepOptionSelected" checked>「オプションを先頭に戻さない」チェックボックスを表示する</label>
         <label><input type="checkbox" id="settingShowFundingTrackingControls">「トラッキング解除」「トラッキングを固定」を表示する</label>
         <label><input type="checkbox" id="settingShowEconomicCrisisRate">「経済危機発生率」を表示する</label>
         <label><input type="checkbox" id="settingEnablePlanTracking">「計画トラッキング」を実行し、表示する</label>
@@ -101,18 +101,18 @@ SOFTWARE. -->
   </div>
   <details>
     <summary>Ver.5.1.0 リリースノート</summary>
-    <p>
     <div style="margin-top: 1em; border: 1px solid #ccc; padding: 10px; background-color: #f9f9f966;">
       [追加]各種高速計画の実装<br>
       [追加]採掘場を追加<br>
       [修正]市街地人口上限を10000人に変更<br>
     </div>
-    </p>
   </details>
   <br><br>
-  <table style="width: 85%; background-color: #add; color: #444;">
-    <th>島の名前: <span id="currentIslandName"></span></th>
-    <th>ターン: <span id="turn">0</span></th>
+<table style="width: 85%; background-color: #add; color: #444;">
+    <tr>
+      <th colspan="2">島の名前: <span id="currentIslandName"></span></th>
+      <th>ターン: <span id="turn">0</span></th>
+    </tr>
     <tr>
       <td>人口: <span id="population">0</span>人</td>
       <td>資金: <span id="money">1000</span>G</td>
@@ -314,13 +314,15 @@ SOFTWARE. -->
     });
     const checkbox = document.getElementById("PR");
     const text = document.getElementById("prText");
-    checkbox.addEventListener("change", function () {
-      if (this.checked) {
-        text.style.display = "block";
-      } else {
-        text.style.display = "none";
-      }
-    });
+    if (checkbox && text) {
+      checkbox.addEventListener("change", function () {
+        if (this.checked) {
+          text.style.display = "block";
+        } else {
+          text.style.display = "none";
+        }
+      });
+    }
   </script>
 </body>
 </html>

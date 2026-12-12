@@ -1483,7 +1483,7 @@ function spawnKingMonsterFromCode() {
   spawnedTile.pop = 0;
   spawnedTile.enhanced = false;
   logAction(
-    `(${spawn.x},${spawn.y}) に 怪獣キングガロス (体力: ${hp}) が出現‼`,
+    `【⚠冒涜的儀式完了⚠】(${spawn.x},${spawn.y}) より『キングガロス』出現。この島に安寧はもうない。(体力: ${hp})`,
   );
 }
 function initMap() {

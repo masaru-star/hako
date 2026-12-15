@@ -224,7 +224,6 @@ async function ensureIslandSigningKeyPair(options = {}) {
   if (islandSigningKeyPair) {
     await signOwnedWarships();
     if (!options.silent)
-      logAction("自島のP-256署名鍵ペアを作成し、保有軍艦に署名しました。");
     updatePublicKeyDisplay();
   }
   return islandSigningKeyPair;
@@ -259,7 +258,6 @@ async function ensureAndVerifyOwnWarship(ship) {
   if (!ship.nameSignature || !ship.signaturePublicKey) {
     if (ship.homePort === islandName) {
       await signWarshipName(ship);
-      logAction(`軍艦「${ship.name}」に自島のP-256署名を付与しました。`);
     } else {
       return false;
     }
@@ -276,7 +274,7 @@ async function canOperateOwnWarship(ship, operationLabel) {
   const verified = await ensureAndVerifyOwnWarship(ship);
   if (!verified) {
     logAction(
-      `${operationLabel}は島主が異なるため実行できません。この軍艦は敵艦として扱われます。`,
+      `${operationLabel}は島主が異なるため実行できません。`,
     );
     return false;
   }
@@ -359,7 +357,6 @@ async function decodeManualSaveText(saveText) {
   return decodeURIComponent(atob(encodedData));
 }
 
-// 軍艦の色変化条件
 const WARSHIP_CAPS = {
   maxDurability: 30,
   mainGun: 15,
@@ -1259,8 +1256,6 @@ function randTerrain() {
 }
 function getGunCount() {
   let targetMap = map;
-  // 他の島を見ている場合、自分の島の状態から砲台数を取得する
-  // ただし、自島状態がまだない（初期状態）場合は砲台は0とする
   if (isViewingOtherIsland && myIslandState && myIslandState.map) {
     targetMap = myIslandState.map;
   } else if (isViewingOtherIsland && !myIslandState) {

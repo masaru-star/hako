@@ -274,3 +274,115 @@ noscript {
   color: #31527a;
   font-size: 0.9em;
 }
+
+#gameLoadingScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 100000; /* 広告(99998)やモーダルより前面に配置 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 35%, #123549 0%, #091b26 70%, #050f16 100%);
+    color: #e6f4f8;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    transition: opacity 0.45s ease, visibility 0.45s ease;
+  }
+
+  #gameLoadingScreen.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .loading-panel {
+    width: min(90vw, 440px);
+    padding: 28px 24px;
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    border-radius: 10px;
+    background: rgba(8, 24, 36, 0.85);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(56, 189, 248, 0.08);
+    text-align: center;
+  }
+
+  /* レーダー／羅針盤風の回転リング */
+  .radar-spinner {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    border: 2px solid rgba(125, 211, 252, 0.35);
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, transparent 70%);
+  }
+
+  .radar-spinner::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border: 1px dashed rgba(125, 211, 252, 0.4);
+  }
+
+  .radar-sweep {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(56, 189, 248, 0.55) 0deg 65deg, transparent 65deg 360deg);
+    animation: radarSpin 1.8s linear infinite;
+  }
+
+  .radar-core {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #7dd3fc;
+    box-shadow: 0 0 10px #38bdf8;
+  }
+
+  @keyframes radarSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .loading-title {
+    margin: 0 0 6px;
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+    color: #bae6fd;
+  }
+
+  .loading-status {
+    min-height: 1.4em;
+    margin: 0 0 14px;
+    font-size: 0.88rem;
+    color: #e0f2fe;
+  }
+
+  /* プログレスバー */
+  .progress-track {
+    width: 100%;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(125, 211, 252, 0.25);
+  }
+
+  .progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #0284c7, #38bdf8, #7dd3fc);
+    transition: width 0.25s ease;
+  }
+
+  .loading-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 0.78rem;
+    color: #94a3b8;
+  }

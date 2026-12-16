@@ -24,6 +24,7 @@ SOFTWARE. -->
   <meta charset="UTF-8">
   <title>MSR式箱庭諸島 Ver.5.1</title>
   <script src="src/master.js"></script>
+  <script src="src/js/guide.js"></script>
   <script src="src/import/ethers_6-17-0.js"></script>
   <link rel="stylesheet" href="src/css/style.css">
   <link rel="icon" href="icon.png">
@@ -276,6 +277,23 @@ SOFTWARE. -->
       <ul id="actionQueueList" style="list-style-type: none; padding: 0;"></ul>設定した計画はクリックで撤回可能です。
     </div>
   </div>
+<div id="planGuideContainer" class="plan-guide" aria-live="polite">
+  <div class="plan-guide__header">
+    <strong id="planGuideTitle" class="plan-guide__title">計画解説</strong>
+    <span id="planGuideCost" class="plan-guide__cost"></span>
+  </div>
+  <p id="planGuideSummary" class="plan-guide__summary">
+    計画を選択すると、ここに費用・使用条件・効果などの解説が表示されます。
+  </p>
+  <dl id="planGuideDetails" class="plan-guide__details" style="display: none;">
+    <dt>使用条件</dt>
+    <dd id="planGuideCondition"></dd>
+    <dt>使用結果・効果</dt>
+    <dd id="planGuideEffect"></dd>
+    <dt>備考</dt>
+    <dd id="planGuideNote"></dd>
+  </dl>
+</div>
   <br>
   <details>
     <summary>司令部</summary>

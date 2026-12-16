@@ -6602,71 +6602,185 @@ window.onload = function () {
   updateConfirmButton(); // 初回UI更新
 };
 
-  (() => {
-    const screen = document.getElementById("gameLoadingScreen");
-    const statusEl = document.getElementById("loadingStatusText");
-    const barEl = document.getElementById("loadingProgressBar");
-    const percentEl = document.getElementById("loadingPercentText");
-    const tipEl = document.getElementById("loadingTipText");
-    if (!screen || !statusEl || !barEl || !percentEl) return;
+window.HakoniwaLoading = (() => {
+  const DEFAULT_TIPS = [
+    "TIP: 港や砲台の配置で防衛線と補給線を整えましょう",
+    "TIP: 軍艦は燃料・弾薬・耐久の管理とドック運用が重要です",
+    "TIP: 高速計画や一括計画を活用すると開発の手間を減らせます",
+    "TIP: 計画キューの項目はクリックで撤回できます",
+  ];
 
-    const steps = [
-      { pct: 20, status: "マスターデータ・暗号鍵モジュール読込中…" },
-      { pct: 48, status: "島地形・開拓区画・施設データを照合中…" },
-      { pct: 76, status: "艦隊ドック・弾薬/燃料・砲撃管制を初期化中…" },
-      { pct: 95, status: "司令部通信回線・計画キューを接続中…" }
-    ];
+  let intervalId = null;
+  let hideTimerId = null;
+  let safetyTimerId = null;
+  let currentPct = 0;
+  let isActive = false;
 
-    const tips = [
-      "TIP: 港や砲台の配置で防衛線と補給線を整えましょう",
-      "TIP: 軍艦は燃料・弾薬・耐久の管理とドック運用が重要です",
-      "TIP: 高速計画や一括計画を活用すると開発の手間を減らせます",
-      "TIP: 計画キューの項目はクリックで撤回できます"
-    ];
+  function getElements() {
+    return {
+      screen: document.getElementById("gameLoadingScreen"),
+      statusEl: document.getElementById("loadingStatusText"),
+      barEl: document.getElementById("loadingProgressBar"),
+      percentEl: document.getElementById("loadingPercentText"),
+      tipEl: document.getElementById("loadingTipText"),
+    };
+  }
 
-    if (tipEl) {
-      tipEl.textContent = tips[Math.floor(Math.random() * tips.length)];
+  function clearTimers() {
+    if (intervalId !== null) {
+      window.clearInterval(intervalId);
+      intervalId = null;
     }
+    if (hideTimerId !== null) {
+      window.clearTimeout(hideTimerId);
+      hideTimerId = null;
+    }
+    if (safetyTimerId !== null) {
+      window.clearTimeout(safetyTimerId);
+      safetyTimerId = null;
+    }
+  }
 
-    let currentPct = 0;
-    let stepIndex = 0;
+  function setProgress(pct, statusText) {
+    const { statusEl, barEl, percentEl } = getElements();
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    currentPct = Math.max(currentPct, clamped);
 
-    function setProgress(pct, statusText) {
-      currentPct = Math.max(currentPct, Math.min(100, pct));
+    if (barEl) {
       barEl.style.width = `${currentPct}%`;
+    }
+    if (percentEl) {
       percentEl.textContent = `${Math.round(currentPct)}%`;
-      if (statusText) {
-        statusEl.textContent = statusText;
-      }
+    }
+    if (statusText && statusEl) {
+      statusEl.textContent = statusText;
+    }
+  }
+
+  function show(options = {}) {
+    clearTimers();
+    const { screen, tipEl } = getElements();
+    if (!screen) return;
+
+    currentPct = 0;
+    isActive = true;
+
+    if (tipEl && options.tip !== false) {
+      tipEl.textContent =
+        options.tip ||
+        DEFAULT_TIPS[Math.floor(Math.random() * DEFAULT_TIPS.length)];
     }
 
-    setProgress(8, "初期システムを起動しています…");
+    screen.style.display = "";
+    screen.classList.remove("is-hidden");
+    setProgress(
+      options.initialPct ?? 8,
+      options.initialStatus ?? "初期システムを起動しています…",
+    );
 
-    const timer = window.setInterval(() => {
+    const steps = options.steps || [
+      { pct: 25, status: "マスターデータ・暗号鍵モジュール読込中…" },
+      { pct: 52, status: "島地形・開拓区画・施設データを照合中…" },
+      { pct: 78, status: "艦隊ドック・弾薬/燃料・砲撃管制を初期化中…" },
+      { pct: 94, status: "司令部通信回線・計画キューを接続中…" },
+    ];
+
+    let stepIndex = 0;
+    intervalId = window.setInterval(() => {
+      if (!isActive) return;
       if (stepIndex < steps.length) {
         const s = steps[stepIndex++];
         setProgress(s.pct, s.status);
-      } else {
-        window.clearInterval(timer);
+      } else if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
       }
+    }, options.stepIntervalMs ?? 160);
+
+    // 読み込み完了通知が来ない場合のフェイルセーフ
+    safetyTimerId = window.setTimeout(() => {
+      hide("展開完了 — 司令部へ接続します");
+    }, options.timeoutMs ?? 6000);
+  }
+
+  function hide(finalStatus = "展開完了 — 司令部へ接続します") {
+    const { screen } = getElements();
+    clearTimers();
+    if (!screen) return;
+
+    isActive = false;
+    setProgress(100, finalStatus);
+
+    hideTimerId = window.setTimeout(() => {
+      screen.classList.add("is-hidden");
+      hideTimerId = window.setTimeout(() => {
+        if (!isActive) {
+          screen.style.display = "none";
+        }
+      }, 500);
     }, 180);
+  }
 
-    function hideLoadingScreen() {
-      window.clearInterval(timer);
-      setProgress(100, "展開完了 — 司令部へ接続します");
-      window.setTimeout(() => {
-        screen.classList.add("is-hidden");
-        window.setTimeout(() => {
-          screen.remove();
-        }, 500);
-      }, 220);
+  async function runWithLoading(taskFn, options = {}) {
+    show(options);
+    try {
+      return await taskFn();
+    } finally {
+      hide(options.completeStatus ?? "読み込み完了");
     }
+  }
 
-    if (document.readyState === "complete") {
-      hideLoadingScreen();
-    } else {
-      window.addEventListener("load", hideLoadingScreen, { once: true });
-      // 万が一外部リソース等で load が遅延した場合のフェイルセーフ
-      window.setTimeout(hideLoadingScreen, 6000);
+  return {
+    show,
+    hide,
+    setProgress,
+    runWithLoading,
+  };
+})();
+
+// 既存の読み込み関数と連携させるためのフック
+(() => {
+  const originalOnload = window.onload;
+  window.onload = async function (...args) {
+    window.HakoniwaLoading.show({
+      initialPct: 10,
+      initialStatus: "島データと司令部システムを初期化中…",
+    });
+    try {
+      if (typeof originalOnload === "function") {
+        await originalOnload.apply(this, args);
+      }
+      window.HakoniwaLoading.setProgress(88, "署名鍵と艦隊データを照合中…");
+      if (typeof ensureIslandSigningKeyPair === "function") {
+        await ensureIslandSigningKeyPair({ silent: true });
+      }
+      if (typeof syncVerifiedWarshipHomePorts === "function") {
+        await syncVerifiedWarshipHomePorts();
+      }
+      window.HakoniwaLoading.hide("展開完了 — 司令部へ接続します");
+    } catch (err) {
+      console.error(err);
+      window.HakoniwaLoading.hide("初期化を完了しました");
     }
-  })();
+  };
+
+  if (typeof window.loadGame === "function") {
+    const originalLoadGame = window.loadGame;
+    window.loadGame = async function (...args) {
+      return window.HakoniwaLoading.runWithLoading(
+        () => originalLoadGame.apply(this, args),
+        {
+          initialPct: 15,
+          initialStatus: "セーブデータを解凍・復元中…",
+          completeStatus: "セーブデータの復元が完了しました",
+          steps: [
+            { pct: 45, status: "地形・施設・人口データを展開中…" },
+            { pct: 75, status: "艦隊・船渠・署名鍵を検証中…" },
+            { pct: 92, status: "画面と計画キューを更新中…" },
+          ],
+          stepIntervalMs: 120,
+        },
+      );
+    };
+  }
+})();

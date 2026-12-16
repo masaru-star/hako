@@ -6601,3 +6601,72 @@ window.onload = function () {
   }
   updateConfirmButton(); // 初回UI更新
 };
+
+  (() => {
+    const screen = document.getElementById("gameLoadingScreen");
+    const statusEl = document.getElementById("loadingStatusText");
+    const barEl = document.getElementById("loadingProgressBar");
+    const percentEl = document.getElementById("loadingPercentText");
+    const tipEl = document.getElementById("loadingTipText");
+    if (!screen || !statusEl || !barEl || !percentEl) return;
+
+    const steps = [
+      { pct: 20, status: "マスターデータ・暗号鍵モジュール読込中…" },
+      { pct: 48, status: "島地形・開拓区画・施設データを照合中…" },
+      { pct: 76, status: "艦隊ドック・弾薬/燃料・砲撃管制を初期化中…" },
+      { pct: 95, status: "司令部通信回線・計画キューを接続中…" }
+    ];
+
+    const tips = [
+      "TIP: 港や砲台の配置で防衛線と補給線を整えましょう",
+      "TIP: 軍艦は燃料・弾薬・耐久の管理とドック運用が重要です",
+      "TIP: 高速計画や一括計画を活用すると開発の手間を減らせます",
+      "TIP: 計画キューの項目はクリックで撤回できます"
+    ];
+
+    if (tipEl) {
+      tipEl.textContent = tips[Math.floor(Math.random() * tips.length)];
+    }
+
+    let currentPct = 0;
+    let stepIndex = 0;
+
+    function setProgress(pct, statusText) {
+      currentPct = Math.max(currentPct, Math.min(100, pct));
+      barEl.style.width = `${currentPct}%`;
+      percentEl.textContent = `${Math.round(currentPct)}%`;
+      if (statusText) {
+        statusEl.textContent = statusText;
+      }
+    }
+
+    setProgress(8, "初期システムを起動しています…");
+
+    const timer = window.setInterval(() => {
+      if (stepIndex < steps.length) {
+        const s = steps[stepIndex++];
+        setProgress(s.pct, s.status);
+      } else {
+        window.clearInterval(timer);
+      }
+    }, 180);
+
+    function hideLoadingScreen() {
+      window.clearInterval(timer);
+      setProgress(100, "展開完了 — 司令部へ接続します");
+      window.setTimeout(() => {
+        screen.classList.add("is-hidden");
+        window.setTimeout(() => {
+          screen.remove();
+        }, 500);
+      }, 220);
+    }
+
+    if (document.readyState === "complete") {
+      hideLoadingScreen();
+    } else {
+      window.addEventListener("load", hideLoadingScreen, { once: true });
+      // 万が一外部リソース等で load が遅延した場合のフェイルセーフ
+      window.setTimeout(hideLoadingScreen, 6000);
+    }
+  })();

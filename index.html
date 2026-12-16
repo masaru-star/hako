@@ -33,6 +33,23 @@ SOFTWARE. -->
 </head>
 
 <body>
+  <div id="gameLoadingScreen" role="status" aria-live="polite">
+  <div class="loading-panel">
+    <div class="radar-spinner" aria-hidden="true">
+      <div class="radar-sweep"></div>
+      <div class="radar-core"></div>
+    </div>
+    <h2 class="loading-title">MSR式箱庭諸島 — 海域展開中</h2>
+    <p id="loadingStatusText" class="loading-status">海図と資源データを展開しています…</p>
+    <div class="progress-track">
+      <div id="loadingProgressBar" class="progress-fill"></div>
+    </div>
+    <div class="loading-meta">
+      <span id="loadingTipText">TIP: 港や砲台の配置で防衛線と補給線を整えましょう</span>
+      <span id="loadingPercentText">0%</span>
+    </div>
+  </div>
+</div>
   <header>
     <!-- サイトのロゴ -->
     <h1><a href="https://masaru-star.github.io/JS.Hakoniwa-Island/">MSR式箱庭諸島</a></h1>
